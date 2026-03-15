@@ -1,0 +1,58 @@
+# Argo Rollouts Helm values - canary deployments
+# Chart: argo/argo-rollouts
+
+replicaCount: 2
+
+serviceAccount:
+  create: true
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/linkedin-clone-argo-rollouts
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+dashboard:
+  enabled: true
+  replicaCount: 1
+  service:
+    type: ClusterIP
+    port: 3100
+
+# Example Rollout (canary 10% → 100%) - apply per service after install:
+#
+# apiVersion: argoproj.io/v1alpha1
+# kind: Rollout
+# metadata:
+#   name: api-gateway
+#   namespace: linkedin-clone
+# spec:
+#   replicas: 4
+#   strategy:
+#     canary:
+#       steps:
+#         - setWeight: 10
+#         - pause: {duration: 5m}
+#         - analysis:
+#             templates:
+#               - templateName: error-rate-check
+#         - setWeight: 50
+#         - pause: {duration: 5m}
+#         - setWeight: 100
+#       canaryService: api-gateway-canary
+#       stableService: api-gateway-stable
+#   selector:
+#     matchLabels:
+#       app: api-gateway
+#   template:
+#     metadata:
+#       labels:
+#         app: api-gateway
+#     spec:
+#       containers:
+#         - name: api-gateway
+#           image: ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/linkedin-clone/api-gateway:latest

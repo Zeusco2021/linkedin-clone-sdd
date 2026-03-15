@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-linkedin-bg text-linkedin-text font-sans text-sm;
+  }
+
+  * {
+    @apply box-border;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-linkedin-blue-light text-white font-semibold px-4 py-1.5 rounded-full
+           hover:bg-linkedin-blue-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply border border-linkedin-blue-light text-linkedin-blue-light font-semibold px-4 py-1.5 rounded-full
+           hover:bg-blue-50 transition-colors;
+  }
+
+  .btn-ghost {
+    @apply text-linkedin-text-secondary font-semibold px-4 py-1.5 rounded-full
+           hover:bg-gray-100 transition-colors;
+  }
+
+  .card {
+    @apply bg-white rounded-lg shadow-card overflow-hidden;
+  }
+
+  .input-field {
+    @apply w-full border border-gray-300 rounded px-3 py-2 text-sm
+           focus:outline-none focus:border-linkedin-blue-light focus:ring-1 focus:ring-linkedin-blue-light;
+  }
+
+  .avatar {
+    @apply rounded-full object-cover bg-gray-200;
+  }
+}
+
+/* Scrollbar personalizado */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c0bfbc; border-radius: 3px; }

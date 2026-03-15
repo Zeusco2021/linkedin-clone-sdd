@@ -1,0 +1,80 @@
+# Argo Rollouts - Canary Rollout template (example: auth-service)
+# Replaces a standard Deployment with a Rollout resource.
+# Strategy: 10% → 50% → 100% with pause between steps.
+# Automatic promotion/rollback driven by AnalysisTemplate (error-rate).
+#
+# To adapt for another service, replace:
+#   - metadata.name
+#   - spec.selector / spec.template labels
+#   - spec.template.spec.containers[0].image
+#   - spec.template.spec.containers[0].envFrom secretRef name
+
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: auth-service
+  namespace: linkedin-clone
+spec:
+  replicas: 3
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      serviceAccountName: auth-service
+      containers:
+        - name: auth-service
+          image: ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/linkedin-clone/auth-service:latest
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: auth-service-secrets
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+  strategy:
+    canary:
+      # Pause for manual approval between steps (remove 'pause: {}' for fully automatic)
+      steps:
+        - setWeight: 10
+        - pause:
+            duration: 2m
+        - analysis:
+            templates:
+              - templateName: error-rate-analysis
+            args:
+              - name: service-name
+                value: auth-service
+        - setWeight: 50
+        - pause:
+            duration: 2m
+        - analysis:
+            templates:
+              - templateName: error-rate-analysis
+            args:
+              - name: service-name
+                value: auth-service
+        - setWeight: 100
+      # Abort canary automatically if analysis fails
+      abortScaleDownDelaySeconds: 30

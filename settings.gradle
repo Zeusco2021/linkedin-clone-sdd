@@ -1,0 +1,19 @@
+rootProject.name = 'linkedin-clone'
+
+// Common library
+include 'backend:common-lib'
+
+// BFF
+include 'backend:bff'
+
+// Microservices
+include 'backend:api-gateway'
+include 'backend:auth-service'
+include 'backend:user-service'
+include 'backend:post-service'
+include 'backend:messaging-service'
+include 'backend:notification-service'
+include 'backend:job-service'
+include 'backend:search-service'
+include 'backend:company-service'
+include 'backend:media-service'

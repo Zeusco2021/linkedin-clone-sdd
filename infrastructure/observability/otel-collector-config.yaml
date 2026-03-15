@@ -1,0 +1,113 @@
+---
+# OpenTelemetry Collector configuration
+# Deployed as a Deployment in the observability namespace
+# Services send OTLP traces/metrics → Collector → AWS X-Ray + CloudWatch
+
+receivers:
+  # Accept OTLP from all microservices (gRPC + HTTP)
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+  # Scrape Prometheus metrics from Spring Boot Actuator endpoints
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: linkedin-clone-services
+          scrape_interval: 30s
+          kubernetes_sd_configs:
+            - role: pod
+              namespaces:
+                names: [linkedin-clone]
+          relabel_configs:
+            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+              action: keep
+              regex: "true"
+            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+              action: replace
+              target_label: __metrics_path__
+              regex: (.+)
+            - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+              action: replace
+              regex: ([^:]+)(?::\d+)?;(\d+)
+              replacement: $1:$2
+              target_label: __address__
+
+processors:
+  # Batch spans/metrics before exporting (reduces API calls)
+  batch:
+    timeout: 10s
+    send_batch_size: 1024
+    send_batch_max_size: 2048
+
+  # Add resource attributes to all telemetry
+  resource:
+    attributes:
+      - key: cloud.provider
+        value: aws
+        action: upsert
+      - key: service.namespace
+        value: linkedin-clone
+        action: upsert
+
+  # Memory limiter to prevent OOM
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+exporters:
+  # Export traces to AWS X-Ray via OTLP
+  awsxray:
+    region: ${AWS_REGION}
+    # The collector uses the EKS node IAM role (IRSA) for credentials
+    no_verify_ssl: false
+    local_mode: false
+    telemetry:
+      enabled: true
+
+  # Export metrics to AWS CloudWatch
+  awscloudwatch:
+    region: ${AWS_REGION}
+    namespace: LinkedInClone/Services
+    dimension_rollup_option: NoDimensionRollup
+    metric_declarations:
+      # JVM metrics
+      - dimensions: [[service.name]]
+        metric_name_selectors:
+          - jvm_memory_used_bytes
+          - jvm_gc_pause_seconds_.*
+          - jvm_threads_live_threads
+      # HTTP server metrics
+      - dimensions: [[service.name, http.method, http.status_code]]
+        metric_name_selectors:
+          - http_server_requests_seconds_.*
+      # Kafka consumer lag
+      - dimensions: [[service.name, kafka_topic]]
+        metric_name_selectors:
+          - kafka_consumer_fetch_manager_records_lag
+
+  # Debug logging (disable in production)
+  logging:
+    verbosity: basic
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  pprof:
+    endpoint: 0.0.0.0:1777
+
+service:
+  extensions: [health_check, pprof]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [awsxray]
+    metrics:
+      receivers: [otlp, prometheus]
+      processors: [memory_limiter, resource, batch]
+      exporters: [awscloudwatch]

@@ -1,0 +1,21 @@
+{
+  "name": "user-db-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.mysql.MySqlConnector",
+    "tasks.max": "1",
+    "database.hostname": "${DB_HOST:localhost}",
+    "database.port": "3306",
+    "database.user": "${DB_USER:root}",
+    "database.password": "${DB_PASSWORD:root}",
+    "database.server.id": "1001",
+    "database.server.name": "user_db",
+    "database.include.list": "user_db",
+    "table.include.list": "user_db.user_profiles,user_db.user_skills",
+    "database.history.kafka.bootstrap.servers": "${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}",
+    "database.history.kafka.topic": "schema-changes.user_db",
+    "transforms": "route",
+    "transforms.route.type": "org.apache.kafka.connect.transforms.ReplaceField$Value",
+    "topic.prefix": "cdc.user_db",
+    "include.schema.changes": "false"
+  }
+}

@@ -1,0 +1,76 @@
+# Kubernetes Deployment Patch — Liveness / Readiness / Startup Probes
+# Apply this patch to every microservice deployment.
+#
+# Usage (Strategic Merge Patch):
+#   kubectl patch deployment <service-name> \
+#     --patch-file infrastructure/k8s/observability/k8s-probes.yaml
+#
+# Or reference it in Kustomize:
+#   patchesStrategicMerge:
+#     - ../../observability/k8s-probes.yaml
+#
+# The example below targets auth-service (port 8081).
+# Adjust `name`, `port`, and `initialDelaySeconds` per service:
+#
+#   Service              Port
+#   api-gateway          8080
+#   auth-service         8081
+#   user-service         8082
+#   post-service         8083
+#   messaging-service    8084
+#   notification-service 8085
+#   job-service          8086
+#   search-service       8087
+#   company-service      8088
+#   media-service        8089
+#   bff                  8090
+# ─────────────────────────────────────────────────────────────────────────────
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service          # ← change per service
+  namespace: linkedin-clone
+spec:
+  template:
+    spec:
+      containers:
+        - name: auth-service  # ← change per service (must match container name)
+          ports:
+            - containerPort: 8081   # ← change per service
+
+          # ── Startup Probe ──────────────────────────────────────────────────
+          # Gives the JVM up to 5 minutes (30 × 10s) to start before liveness
+          # kicks in. Prevents premature restarts during cold starts.
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081            # ← change per service
+            failureThreshold: 30
+            periodSeconds: 10
+
+          # ── Liveness Probe ─────────────────────────────────────────────────
+          # Restarts the container if the application enters a broken state.
+          # Uses the dedicated liveness group (does NOT check downstream deps).
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081            # ← change per service
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+            successThreshold: 1
+
+          # ── Readiness Probe ────────────────────────────────────────────────
+          # Removes the pod from the Service endpoints while it is not ready
+          # to serve traffic (e.g. DB connection not yet established).
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081            # ← change per service
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+            successThreshold: 1

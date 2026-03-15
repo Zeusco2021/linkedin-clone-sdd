@@ -1,0 +1,102 @@
+name: Deploy to Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Image tag to deploy (defaults to latest main SHA)'
+        required: false
+        default: ''
+  push:
+    branches: [main]
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  ECR_REGISTRY: ${{ secrets.ECR_REGISTRY }}
+  SERVICES: >-
+    api-gateway auth-service user-service post-service messaging-service
+    notification-service job-service search-service company-service media-service bff
+
+jobs:
+  deploy-prod:
+    name: Canary Deploy to EKS Production
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve image tag
+        id: tag
+        run: |
+          TAG="${{ github.event.inputs.image_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="${{ github.sha }}"
+          fi
+          echo "image_tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure kubectl for EKS production
+        run: |
+          aws eks update-kubeconfig \
+            --name ${{ secrets.EKS_CLUSTER_NAME_PROD }} \
+            --region ${{ env.AWS_REGION }}
+
+      - name: Install Argo Rollouts kubectl plugin
+        run: |
+          curl -LO https://github.com/argoproj/argo-rollouts/releases/latest/download/kubectl-argo-rollouts-linux-amd64
+          chmod +x kubectl-argo-rollouts-linux-amd64
+          sudo mv kubectl-argo-rollouts-linux-amd64 /usr/local/bin/kubectl-argo-rollouts
+
+      - name: Deploy canary (10%) via Argo Rollouts
+        id: canary
+        run: |
+          IMAGE_TAG=${{ steps.tag.outputs.image_tag }}
+          FAILED_SERVICES=()
+          for SERVICE in ${{ env.SERVICES }}; do
+            echo "Starting canary rollout for $SERVICE → $IMAGE_TAG"
+            kubectl argo rollouts set image $SERVICE \
+              $SERVICE=${{ env.ECR_REGISTRY }}/$SERVICE:$IMAGE_TAG \
+              -n linkedin-clone || FAILED_SERVICES+=("$SERVICE")
+          done
+          if [ ${#FAILED_SERVICES[@]} -gt 0 ]; then
+            echo "Failed to start rollout for: ${FAILED_SERVICES[*]}"
+            echo "failed_services=${FAILED_SERVICES[*]}" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: Wait for canary rollouts to complete
+        id: wait
+        run: |
+          FAILED_SERVICES=()
+          for SERVICE in ${{ env.SERVICES }}; do
+            echo "Waiting for rollout: $SERVICE"
+            if ! kubectl argo rollouts status $SERVICE \
+                -n linkedin-clone --timeout=600s; then
+              echo "Rollout failed or degraded for $SERVICE"
+              FAILED_SERVICES+=("$SERVICE")
+            fi
+          done
+          if [ ${#FAILED_SERVICES[@]} -gt 0 ]; then
+            echo "failed_services=${FAILED_SERVICES[*]}" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "All canary rollouts completed successfully"
+
+      - name: Automatic rollback on failure
+        if: failure() && (steps.canary.outcome == 'failure' || steps.wait.outcome == 'failure')
+        run: |
+          echo "Rolling back all services due to failed rollout..."
+          for SERVICE in ${{ env.SERVICES }}; do
+            echo "Aborting rollout for $SERVICE"
+            kubectl argo rollouts abort $SERVICE -n linkedin-clone || true
+            echo "Undoing rollout for $SERVICE"
+            kubectl argo rollouts undo $SERVICE -n linkedin-clone || true
+          done
+          echo "Rollback complete"
+          exit 1

@@ -1,0 +1,340 @@
+---
+# api-gateway VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: api-gateway
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: api-gateway
+  listeners:
+    - portMapping:
+        port: 8080
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: api-gateway.linkedin-clone.svc.cluster.local
+  backends:
+    - virtualService:
+        virtualServiceRef:
+          name: auth-service
+    - virtualService:
+        virtualServiceRef:
+          name: user-service
+    - virtualService:
+        virtualServiceRef:
+          name: post-service
+    - virtualService:
+        virtualServiceRef:
+          name: messaging-service
+    - virtualService:
+        virtualServiceRef:
+          name: notification-service
+    - virtualService:
+        virtualServiceRef:
+          name: job-service
+    - virtualService:
+        virtualServiceRef:
+          name: search-service
+    - virtualService:
+        virtualServiceRef:
+          name: company-service
+    - virtualService:
+        virtualServiceRef:
+          name: media-service
+---
+# auth-service VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: auth-service
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: auth-service
+  listeners:
+    - portMapping:
+        port: 8081
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: auth-service.linkedin-clone.svc.cluster.local
+---
+# user-service VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: user-service
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: user-service
+  listeners:
+    - portMapping:
+        port: 8082
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: user-service.linkedin-clone.svc.cluster.local
+---
+# post-service VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: post-service
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: post-service
+  listeners:
+    - portMapping:
+        port: 8083
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: post-service.linkedin-clone.svc.cluster.local
+---
+# messaging-service VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: messaging-service
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: messaging-service
+  listeners:
+    - portMapping:
+        port: 8084
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: messaging-service.linkedin-clone.svc.cluster.local
+---
+# notification-service VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: notification-service
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: notification-service
+  listeners:
+    - portMapping:
+        port: 8085
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: notification-service.linkedin-clone.svc.cluster.local
+---
+# job-service VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: job-service
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: job-service
+  listeners:
+    - portMapping:
+        port: 8086
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: job-service.linkedin-clone.svc.cluster.local
+---
+# search-service VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: search-service
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: search-service
+  listeners:
+    - portMapping:
+        port: 8087
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: search-service.linkedin-clone.svc.cluster.local
+---
+# company-service VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: company-service
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: company-service
+  listeners:
+    - portMapping:
+        port: 8088
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: company-service.linkedin-clone.svc.cluster.local
+---
+# media-service VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: media-service
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: media-service
+  listeners:
+    - portMapping:
+        port: 8089
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: media-service.linkedin-clone.svc.cluster.local
+---
+# bff VirtualNode
+apiVersion: appmesh.k8s.aws/v1beta2
+kind: VirtualNode
+metadata:
+  name: bff
+  namespace: linkedin-clone
+spec:
+  meshRef:
+    name: linkedin-clone-mesh
+    uid: ""
+  podSelector:
+    matchLabels:
+      app: bff
+  listeners:
+    - portMapping:
+        port: 8090
+        protocol: http
+      healthCheck:
+        protocol: http
+        path: /actuator/health
+        healthyThreshold: 2
+        unhealthyThreshold: 3
+        timeoutMillis: 2000
+        intervalMillis: 5000
+  serviceDiscovery:
+    dns:
+      hostname: bff.linkedin-clone.svc.cluster.local
+  backends:
+    - virtualService:
+        virtualServiceRef:
+          name: api-gateway

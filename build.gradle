@@ -1,0 +1,54 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.2.5' apply false
+    id 'io.spring.dependency-management' version '1.1.4' apply false
+}
+
+group = 'com.linkedinclone'
+version = '0.0.1-SNAPSHOT'
+
+subprojects {
+    apply plugin: 'java'
+    apply plugin: 'io.spring.dependency-management'
+
+    group = 'com.linkedinclone'
+    version = '0.0.1-SNAPSHOT'
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+
+    repositories {
+        mavenCentral()
+    }
+
+    dependencyManagement {
+        imports {
+            mavenBom "org.springframework.boot:spring-boot-dependencies:3.2.5"
+        }
+    }
+
+    dependencies {
+        compileOnly 'org.projectlombok:lombok'
+        annotationProcessor 'org.projectlombok:lombok'
+
+        // OpenTelemetry tracing bridge: propagates traceId/spanId to MDC automatically
+        // Works with the OTEL Java agent (javaagent:/otel-agent.jar) at runtime
+        implementation 'io.micrometer:micrometer-tracing-bridge-otel'
+        implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
+
+        // Logstash encoder for JSON structured logs (picks up traceId/spanId from MDC)
+        implementation 'net.logstash.logback:logstash-logback-encoder:7.4'
+
+        testImplementation 'org.springframework.boot:spring-boot-starter-test'
+        testImplementation 'net.jqwik:jqwik:1.8.4'
+        testImplementation 'org.testcontainers:testcontainers:1.19.7'
+        testImplementation 'org.testcontainers:junit-jupiter:1.19.7'
+    }
+
+    test {
+        useJUnitPlatform()
+    }
+}

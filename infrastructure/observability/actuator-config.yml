@@ -1,0 +1,60 @@
+# Spring Boot Actuator configuration snippet
+# ─────────────────────────────────────────────────────────────────────────────
+# Merge this block into each microservice's application.yml.
+# All services already expose: health, info, metrics, prometheus.
+# This snippet adds liveness/readiness groups and tightens health details.
+# ─────────────────────────────────────────────────────────────────────────────
+
+management:
+  # ── Endpoint exposure ──────────────────────────────────────────────────────
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,info,metrics,prometheus
+
+  # ── Health endpoint ────────────────────────────────────────────────────────
+  endpoint:
+    health:
+      # Show full details only to authenticated/internal callers.
+      show-details: when-authorized
+      # Expose liveness and readiness as separate sub-paths so Kubernetes
+      # probes can target them independently.
+      probes:
+        enabled: true
+      group:
+        liveness:
+          # Only internal JVM/application checks — never downstream services.
+          include: livenessState
+          show-details: always
+        readiness:
+          # Include downstream dependencies so the pod is removed from
+          # rotation when DB / Redis / Kafka are unreachable.
+          include: readinessState,db,redis
+          show-details: always
+
+    # ── Prometheus endpoint ──────────────────────────────────────────────────
+    prometheus:
+      enabled: true
+
+  # ── Metrics ───────────────────────────────────────────────────────────────
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    # Tag every metric with service name and environment for easy filtering
+    # in CloudWatch / Grafana dashboards.
+    tags:
+      application: ${spring.application.name}
+      environment: ${ENVIRONMENT:local}
+    distribution:
+      # Publish p50, p95, p99 percentile histograms for HTTP server requests.
+      percentiles-histogram:
+        http.server.requests: true
+      percentiles:
+        http.server.requests: 0.5, 0.95, 0.99
+
+  # ── Tracing (OpenTelemetry) ────────────────────────────────────────────────
+  tracing:
+    sampling:
+      probability: 1.0   # 100 % in dev; reduce to 0.1 in prod

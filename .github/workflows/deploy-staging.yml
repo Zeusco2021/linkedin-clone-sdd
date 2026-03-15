@@ -1,0 +1,88 @@
+name: Deploy to Staging
+
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [develop]
+    types: [completed]
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  ECR_REGISTRY: ${{ secrets.ECR_REGISTRY }}
+  SERVICES: >-
+    api-gateway auth-service user-service post-service messaging-service
+    notification-service job-service search-service company-service media-service bff
+
+jobs:
+  deploy-staging:
+    name: Deploy to EKS Staging
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure kubectl for EKS staging
+        run: |
+          aws eks update-kubeconfig \
+            --name ${{ secrets.EKS_CLUSTER_NAME_STAGING }} \
+            --region ${{ env.AWS_REGION }}
+
+      - name: Update image tags in deployments
+        run: |
+          IMAGE_TAG=${{ github.event.workflow_run.head_sha }}
+          for SERVICE in ${{ env.SERVICES }}; do
+            echo "Updating $SERVICE to $IMAGE_TAG"
+            kubectl set image deployment/$SERVICE \
+              $SERVICE=${{ env.ECR_REGISTRY }}/$SERVICE:$IMAGE_TAG \
+              -n linkedin-clone --record || true
+          done
+
+      - name: Wait for rollouts to complete
+        run: |
+          for SERVICE in ${{ env.SERVICES }}; do
+            echo "Waiting for $SERVICE..."
+            kubectl rollout status deployment/$SERVICE \
+              -n linkedin-clone --timeout=300s
+          done
+
+      - name: Run smoke tests
+        run: |
+          BASE_URL="http://$(kubectl get svc api-gateway -n linkedin-clone -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
+          SERVICES_HEALTH=(
+            "api-gateway:${BASE_URL}/actuator/health"
+            "auth-service:${BASE_URL}/auth/actuator/health"
+            "user-service:${BASE_URL}/users/actuator/health"
+            "post-service:${BASE_URL}/posts/actuator/health"
+            "messaging-service:${BASE_URL}/conversations/actuator/health"
+            "notification-service:${BASE_URL}/notifications/actuator/health"
+            "job-service:${BASE_URL}/jobs/actuator/health"
+            "search-service:${BASE_URL}/search/actuator/health"
+            "company-service:${BASE_URL}/companies/actuator/health"
+            "media-service:${BASE_URL}/media/actuator/health"
+            "bff:${BASE_URL}/bff/actuator/health"
+          )
+          FAILED=0
+          for ENTRY in "${SERVICES_HEALTH[@]}"; do
+            SVC="${ENTRY%%:*}"
+            URL="${ENTRY#*:}"
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$URL" || echo "000")
+            if [ "$STATUS" = "200" ]; then
+              echo "✅ $SVC health check passed ($STATUS)"
+            else
+              echo "❌ $SVC health check failed ($STATUS) at $URL"
+              FAILED=$((FAILED + 1))
+            fi
+          done
+          if [ $FAILED -gt 0 ]; then
+            echo "$FAILED smoke test(s) failed"
+            exit 1
+          fi
+          echo "All smoke tests passed"

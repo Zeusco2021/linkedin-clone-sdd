@@ -1,0 +1,57 @@
+---
+# ClusterRole: read secrets and configmaps
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: linkedin-clone-secrets-reader
+rules:
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+# ClusterRoleBinding for all service accounts
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: linkedin-clone-secrets-reader-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: linkedin-clone-secrets-reader
+subjects:
+  - kind: ServiceAccount
+    name: api-gateway
+    namespace: linkedin-clone
+  - kind: ServiceAccount
+    name: auth-service
+    namespace: linkedin-clone
+  - kind: ServiceAccount
+    name: user-service
+    namespace: linkedin-clone
+  - kind: ServiceAccount
+    name: post-service
+    namespace: linkedin-clone
+  - kind: ServiceAccount
+    name: messaging-service
+    namespace: linkedin-clone
+  - kind: ServiceAccount
+    name: notification-service
+    namespace: linkedin-clone
+  - kind: ServiceAccount
+    name: job-service
+    namespace: linkedin-clone
+  - kind: ServiceAccount
+    name: search-service
+    namespace: linkedin-clone
+  - kind: ServiceAccount
+    name: company-service
+    namespace: linkedin-clone
+  - kind: ServiceAccount
+    name: media-service
+    namespace: linkedin-clone
+  - kind: ServiceAccount
+    name: bff
+    namespace: linkedin-clone

@@ -1,0 +1,94 @@
+# OpenTelemetry Collector Helm values
+# Exports traces to AWS X-Ray and metrics to CloudWatch
+# Chart: open-telemetry/opentelemetry-collector
+
+mode: deployment
+
+serviceAccount:
+  create: true
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/linkedin-clone-otel-collector
+
+config:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+    prometheus:
+      config:
+        scrape_configs:
+          - job_name: linkedin-clone-services
+            kubernetes_sd_configs:
+              - role: pod
+                namespaces:
+                  names: [linkedin-clone]
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+                action: keep
+                regex: "true"
+              - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+                action: replace
+                target_label: __metrics_path__
+                regex: (.+)
+
+  processors:
+    batch:
+      timeout: 10s
+      send_batch_size: 1024
+    memory_limiter:
+      check_interval: 5s
+      limit_mib: 512
+    resource:
+      attributes:
+        - key: cloud.region
+          value: REGION
+          action: upsert
+        - key: k8s.cluster.name
+          value: linkedin-clone-eks
+          action: upsert
+
+  exporters:
+    awsxray:
+      region: REGION
+      no_verify_ssl: false
+    awscloudwatch:
+      region: REGION
+      namespace: LinkedInClone
+      log_group_name: /aws/eks/linkedin-clone/metrics
+      log_stream_name: otel-metrics
+    logging:
+      loglevel: warn
+
+  service:
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, batch, resource]
+        exporters: [awsxray]
+      metrics:
+        receivers: [otlp, prometheus]
+        processors: [memory_limiter, batch, resource]
+        exporters: [awscloudwatch]
+
+replicaCount: 2
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+service:
+  type: ClusterIP
+  ports:
+    otlp-grpc:
+      port: 4317
+      targetPort: 4317
+    otlp-http:
+      port: 4318
+      targetPort: 4318

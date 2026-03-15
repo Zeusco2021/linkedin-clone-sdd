@@ -1,0 +1,76 @@
+# AnalysisTemplate: HTTP 5xx error rate check via CloudWatch
+# Queries CloudWatch for error rate over the last 5 minutes.
+# If error rate > 5%, analysis fails → Argo Rollouts aborts the canary.
+#
+# Prerequisites:
+#   - The pod's service account must have cloudwatch:GetMetricStatistics permission
+#   - ALB access logs or custom metrics must publish HTTPCode_Target_5XX_Count
+#     and RequestCount to CloudWatch under the linkedin-clone namespace.
+
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: error-rate-analysis
+  namespace: linkedin-clone
+spec:
+  args:
+    - name: service-name
+  metrics:
+    - name: error-rate
+      # Run every 2 minutes, require 2 consecutive successes to promote
+      interval: 2m
+      count: 3
+      successCondition: result < 0.05
+      failureLimit: 1
+      provider:
+        job:
+          spec:
+            backoffLimit: 1
+            template:
+              spec:
+                restartPolicy: Never
+                serviceAccountName: argo-rollouts-analysis
+                containers:
+                  - name: cloudwatch-query
+                    image: amazon/aws-cli:latest
+                    command:
+                      - /bin/sh
+                      - -c
+                      - |
+                        END_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+                        START_TIME=$(date -u -d "5 minutes ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null \
+                          || date -u -v-5M +"%Y-%m-%dT%H:%M:%SZ")
+
+                        ERRORS=$(aws cloudwatch get-metric-statistics \
+                          --namespace linkedin-clone \
+                          --metric-name HTTPCode_Target_5XX_Count \
+                          --dimensions Name=ServiceName,Value={{ args.service-name }} \
+                          --start-time "$START_TIME" \
+                          --end-time "$END_TIME" \
+                          --period 300 \
+                          --statistics Sum \
+                          --region REGION \
+                          --query 'Datapoints[0].Sum' \
+                          --output text)
+
+                        TOTAL=$(aws cloudwatch get-metric-statistics \
+                          --namespace linkedin-clone \
+                          --metric-name RequestCount \
+                          --dimensions Name=ServiceName,Value={{ args.service-name }} \
+                          --start-time "$START_TIME" \
+                          --end-time "$END_TIME" \
+                          --period 300 \
+                          --statistics Sum \
+                          --region REGION \
+                          --query 'Datapoints[0].Sum' \
+                          --output text)
+
+                        # Default to 0 if no data
+                        ERRORS=${ERRORS:-0}
+                        TOTAL=${TOTAL:-0}
+
+                        if [ "$TOTAL" = "None" ] || [ "$TOTAL" = "0" ]; then
+                          echo "0"
+                        else
+                          python3 -c "print(${ERRORS:-0} / ${TOTAL})"
+                        fi

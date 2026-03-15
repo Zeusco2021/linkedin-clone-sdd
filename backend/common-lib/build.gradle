@@ -1,0 +1,30 @@
+// common-lib is a shared library, not a Spring Boot application
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    api 'org.springframework.boot:spring-boot-starter-web'
+    api 'org.springframework.boot:spring-boot-starter-data-jpa'
+    api 'org.springframework.boot:spring-boot-starter-data-redis'
+    api 'org.springframework.kafka:spring-kafka'
+    api 'org.springframework.boot:spring-boot-starter-security'
+    api 'io.github.resilience4j:resilience4j-spring-boot3:2.2.0'
+    api 'org.mapstruct:mapstruct:1.5.5.Final'
+    api 'org.flywaydb:flyway-core'
+    api 'org.flywaydb:flyway-mysql'
+
+    // JWT
+    api 'io.jsonwebtoken:jjwt-api:0.12.5'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.5'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.5'
+
+    // Jackson Java Time support
+    api 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+
+    // AWS AppConfig (feature flags)
+    implementation 'software.amazon.awssdk:appconfig:2.25.0'
+    implementation 'software.amazon.awssdk:appconfigdata:2.25.0'
+
+    annotationProcessor 'org.mapstruct:mapstruct-processor:1.5.5.Final'
+}

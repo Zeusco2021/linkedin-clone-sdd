@@ -1,0 +1,48 @@
+# KEDA Helm values - Kafka-based autoscaling
+# Chart: kedacore/keda
+
+replicaCount: 2
+
+serviceAccount:
+  create: true
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/linkedin-clone-keda
+
+resources:
+  operator:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  metricServer:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# ScaledObjects are defined per-service below as separate resources
+# Example ScaledObject for notification-service (Kafka trigger)
+# Apply separately after KEDA is installed:
+#
+# apiVersion: keda.sh/v1alpha1
+# kind: ScaledObject
+# metadata:
+#   name: notification-service-scaler
+#   namespace: linkedin-clone
+# spec:
+#   scaleTargetRef:
+#     name: notification-service
+#   minReplicaCount: 2
+#   maxReplicaCount: 10
+#   triggers:
+#     - type: kafka
+#       metadata:
+#         bootstrapServers: MSK_BOOTSTRAP_SERVERS
+#         consumerGroup: notification-service-group
+#         topic: user.connection.requested
+#         lagThreshold: "50"
+#         offsetResetPolicy: latest
